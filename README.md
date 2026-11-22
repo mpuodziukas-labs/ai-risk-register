@@ -1,8 +1,8 @@
 # ai-risk-register
 
-[![CI](https://github.com/mpuodziukas-labs/ai-risk-register/actions/workflows/ci.yml/badge.svg)](https://github.com/mpuodziukas-labs/ai-risk-register/actions/workflows/ci.yml)
-
 Proves: an engine that scores bias, data leakage and prompt injection risk for a synthetic AI system from runnable evidence, classifies its EU AI Act tier, writes a register with owner, treatment, inherent and residual score, maps every risk to NIST AI RMF, EU AI Act, ISO/IEC 42001 and OWASP LLM ids, and refuses on missing, stale, contradicted or tampered evidence. Verify in 60s: `python3 evaluate.py`
+
+[![CI](https://github.com/mpuodziukas-labs/ai-risk-register/actions/workflows/ci.yml/badge.svg)](https://github.com/mpuodziukas-labs/ai-risk-register/actions/workflows/ci.yml)
 
 ## The problem
 
