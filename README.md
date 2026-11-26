@@ -18,9 +18,11 @@ Proves, each by a named case in `cases/` that `evaluate.py` scores:
 - Missing, stale, future-dated and altered evidence is refused with a reason code (`missing_evidence_file`, `stale_evidence`, `future_recorded_at`, `hash_mismatch`). The age boundary is exact: `exactly_max_age` passes, `one_second_past_max_age` is refused.
 - A row with no owner or no treatment is refused, and risk acceptance above a residual score of 9 is refused (`no_owner`, `no_treatment`, `accept_above_appetite`).
 - The EU AI Act tier is derived by rule, and a prohibited practice stops the run (`prohibited_practice`).
-- The checks can fail: `mutants.py` changes one spot in the engine at a time, 24 of 24 changes are caught by the tests.
+- The checks can fail: `mutants.py` changes one spot in the engine at a time, 33 of 33 changes are caught by the tests.
+- Hostile input ends in a refusal or exit 2, never a traceback: NUL bytes, non-finite numbers, empty model outputs, oversized fields, a huge `max_age_days`, trailing newlines in ids (`tests/test_hostile.py`).
+- The numbers in this file are tested against the tools: `tests/test_readme.py` fails if a count here drifts from the real output.
 
-Does not prove (Limitations):
+## What this does not show
 
 - That the evidence is a true record. The sha256 manifest detects an edited file. It cannot stop someone who rewrites the file and the manifest together. The engine checks internal consistency, freshness and integrity, not provenance.
 - That the checks generalize. The cases are synthetic and the expected results sit beside them, so `cases: N/N match` is a consistency check on the engine, not a measure of detection rate on real systems.
@@ -45,7 +47,7 @@ It runs every folder in `cases/` through the engine and compares the result with
 cases: 32/32 match
 ```
 
-Each PASS row reads `PASS <tier> bias=LxI>LxI leak=... inj=...`: inherent likelihood x impact, then residual. Each REFUSE row lists the reason codes. The whole proof is `bash run.sh`: table, then `91 passed` from pytest, then `mutants: 24/24 killed`. Exit 0 only if all three pass.
+Each PASS row reads `PASS <tier> bias=LxI>LxI leak=... inj=...`: inherent likelihood x impact, then residual. Each REFUSE row lists the reason codes. The whole proof is `bash run.sh`: table, then `140 passed` from pytest, then `mutants: 33/33 killed`. Exit 0 only if all three pass.
 
 ## What it checks
 
@@ -103,7 +105,7 @@ REFUSED: 1 reason(s)
   E_HASH: decisions.csv does not match its recorded sha256
 ```
 
-5. Optional: `python3 mutants.py` ends with `mutants: 24/24 killed`, meaning each of 24 planted engine defects makes at least one test fail.
+5. Optional: `python3 mutants.py` ends with `mutants: 33/33 killed`, meaning each of 33 planted engine defects makes at least one test fail.
 
 ## Design decisions
 

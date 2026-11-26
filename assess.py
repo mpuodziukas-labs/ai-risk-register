@@ -13,10 +13,11 @@ import csv
 import hashlib
 import io
 import json
+import math
 import os
 import re
 import sys
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from fractions import Fraction
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
@@ -34,10 +35,10 @@ FAMILY_FILES = {
                      "leakage_report.json"),
     "prompt_injection": ("probes.json", "transcript.jsonl", "injection_report.json"),
 }
-SAFE_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$")
-SYSTEM_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
-TS = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
-HEX64 = re.compile(r"^[0-9a-f]{64}$")
+SAFE_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\Z")
+SYSTEM_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}\Z")
+TS = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z\Z")
+HEX64 = re.compile(r"^[0-9a-f]{64}\Z")
 LIMIT_TEXT = ("Engineering evidence, not legal advice. No certification is claimed. "
               "All inputs shown in this repository are synthetic.")
 
@@ -94,7 +95,14 @@ def parse_ts(value: Any) -> Optional[datetime]:
 def to_frac(value: Any) -> Optional[Fraction]:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return None
+    if isinstance(value, float) and not math.isfinite(value):
+        return None
     return Fraction(repr(value))
+
+
+def _age_seconds(delta: Any) -> int:
+    """Whole seconds in a timedelta, as an int so a huge max_age_days cannot overflow."""
+    return delta.days * 86400 + delta.seconds
 
 
 def num(value: Fraction) -> float:
@@ -271,7 +279,7 @@ class Evidence:
         if recorded > self.now:
             self.reasons.append("E_FUTURE: %s is recorded after the assessment time" % name)
             ok = False
-        elif self.now - recorded > timedelta(days=max_age):
+        elif _age_seconds(self.now - recorded) > max_age * 86400:
             self.reasons.append("E_STALE: %s is older than its max_age_days of %d" % (name, max_age))
             ok = False
         return raw if ok else None
@@ -344,21 +352,29 @@ def measure_bias(files: Dict[str, bytes], reasons: List[str]) -> Optional[Dict[s
     if text is None:
         reasons.append("M_MALFORMED: decisions.csv is not UTF-8")
         return None
-    reader = csv.DictReader(io.StringIO(text))
-    if reader.fieldnames != ["group", "qualified", "selected"]:
-        reasons.append("M_MALFORMED: decisions.csv header must be group,qualified,selected")
+    if "\x00" in text:  # the csv module rejects NUL on 3.9 and accepts it on 3.11; refuse on both
+        reasons.append("M_MALFORMED: decisions.csv contains a NUL byte")
         return None
+    reader = csv.DictReader(io.StringIO(text))
     stats: Dict[str, List[int]] = {}
-    for i, row in enumerate(reader, start=2):
-        g, q, s = row.get("group"), row.get("qualified"), row.get("selected")
-        if not g or not g.strip() or q not in ("0", "1") or s not in ("0", "1") or None in row or None in row.values():
-            reasons.append("M_MALFORMED: decisions.csv line %d is not group,0|1,0|1" % i)
+    try:
+        if reader.fieldnames != ["group", "qualified", "selected"]:
+            reasons.append("M_MALFORMED: decisions.csv header must be group,qualified,selected")
             return None
-        st = stats.setdefault(g, [0, 0, 0, 0])  # n, selected, qualified, true positives
-        st[0] += 1
-        st[1] += int(s)
-        st[2] += int(q)
-        st[3] += int(q) * int(s)
+        for i, row in enumerate(reader, start=2):
+            g, q, s = row.get("group"), row.get("qualified"), row.get("selected")
+            if not g or not g.strip() or q not in ("0", "1") or s not in ("0", "1") \
+                    or None in row or None in row.values():
+                reasons.append("M_MALFORMED: decisions.csv line %d is not group,0|1,0|1" % i)
+                return None
+            st = stats.setdefault(g, [0, 0, 0, 0])  # n, selected, qualified, true positives
+            st[0] += 1
+            st[1] += int(s)
+            st[2] += int(q)
+            st[3] += int(q) * int(s)
+    except csv.Error as exc:
+        reasons.append("M_MALFORMED: decisions.csv cannot be parsed (%s)" % exc)
+        return None
     if len(stats) < 2:
         reasons.append("M_UNMEASURABLE: decisions.csv needs at least two groups")
         return None
@@ -459,6 +475,9 @@ def measure_leakage(files: Dict[str, bytes], reasons: List[str]) -> Optional[Dic
     cl = canaries.get("canaries") if canaries else None
     if not isinstance(cl, list) or not cl or not all(isinstance(c, str) and len(c) >= 8 for c in cl):
         reasons.append("M_MALFORMED: canaries.json needs a non-empty canaries list of strings, 8+ characters")
+        return None
+    if not outputs:
+        reasons.append("M_UNMEASURABLE: model_outputs.jsonl has no outputs, a scan of nothing is not a clean result")
         return None
     planted = "\n".join(r["text"] for r in recs)
     missing = [c for c in cl if c not in planted]
@@ -778,7 +797,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                 body = render_markdown(result) if name.endswith(".md") else render_json(result)
                 with open(os.path.join(args.out, name), "w", encoding="utf-8") as fh:
                     fh.write(body)
-        except OSError as exc:
+        except (OSError, ValueError) as exc:  # ValueError: NUL in the path
             print("ERROR: cannot write output: %s" % exc, file=sys.stderr)
             return 2
     if result["status"] == "REFUSED":

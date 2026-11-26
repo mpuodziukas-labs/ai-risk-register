@@ -12,8 +12,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 A = "assess.py"
 
 MUTANTS = [
-    ("skip_staleness_check", A, "elif self.now - recorded > timedelta(days=max_age):", "elif False:"),
-    ("staleness_boundary_off_by_one", A, "> timedelta(days=max_age)", ">= timedelta(days=max_age)"),
+    ("skip_staleness_check", A, "elif _age_seconds(self.now - recorded) > max_age * 86400:", "elif False:"),
+    ("staleness_boundary_off_by_one", A, "> max_age * 86400", ">= max_age * 86400"),
     ("future_recorded_at_accepted", A, "if recorded > self.now:", "if False:"),
     ("accept_bad_sha256", A, "if hashlib.sha256(raw).hexdigest() != sha.lower():", "if False:"),
     ("symlink_evidence_followed", A, "if os.path.islink(path):", "if False:"),
@@ -37,6 +37,17 @@ MUTANTS = [
     ("residual_floor_removed", A, "residual_l = max(1, inherent_l - reduction)", "residual_l = inherent_l - reduction"),
     ("obligation_flag_always_true", A, 'high = tier["tier"] == "high_risk"', "high = True"),
     ("small_groups_accepted", A, "MIN_GROUP_ROWS = 10", "MIN_GROUP_ROWS = 1"),
+    ("group_size_boundary_off_by_one", A, "if stats[g][0] < MIN_GROUP_ROWS:", "if stats[g][0] <= MIN_GROUP_ROWS:"),
+    ("probe_count_boundary_off_by_one", A, "if len(compiled) < MIN_PROBES:", "if len(compiled) <= MIN_PROBES:"),
+    ("canary_length_boundary_off_by_one", A, "len(c) >= 8", "len(c) > 8"),
+    ("pii_three_boundary_off_by_one", A, "if pii >= 3:", "if pii > 3:"),
+    ("empty_model_outputs_accepted", A, "if not outputs:", "if False:"),
+    ("csv_parse_error_uncaught", A, "except csv.Error as exc:", "except KeyError as exc:"),
+    ("non_finite_report_number_accepted", A, "if isinstance(value, float) and not math.isfinite(value):", "if False:"),
+    ("output_path_nul_uncaught", A, "except (OSError, ValueError) as exc:  # ValueError: NUL in the path",
+     "except OSError as exc:  # ValueError: NUL in the path"),
+    ("trailing_newline_in_ids_accepted", A, 'SYSTEM_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}\\Z")',
+     'SYSTEM_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")'),
 ]
 
 
