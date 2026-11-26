@@ -1,5 +1,6 @@
 # Changelog
 
+## 2026-11-25 | SHA: this commit | fix: refuse non-finite, NUL, empty and oversized input; suite collects from any directory
 ## 2026-11-22 | SHA: this commit | docs: Proves line moved to README line 3
 ## 2026-11-07 | SHA: 42b2380 | fix: run tests with the python3 on PATH
 ## 2026-11-05 | SHA: d30c325 | docs: README pass
