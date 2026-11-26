@@ -22,7 +22,7 @@ Proves, each by a named case in `cases/` that `evaluate.py` scores:
 - Hostile input ends in a refusal or exit 2, never a traceback: NUL bytes, non-finite numbers, empty model outputs, oversized fields, a huge `max_age_days`, trailing newlines in ids (`tests/test_hostile.py`).
 - The numbers in this file are tested against the tools: `tests/test_readme.py` fails if a count here drifts from the real output.
 
-## What this does not show
+## Limitations
 
 - That the evidence is a true record. The sha256 manifest detects an edited file. It cannot stop someone who rewrites the file and the manifest together. The engine checks internal consistency, freshness and integrity, not provenance.
 - That the checks generalize. The cases are synthetic and the expected results sit beside them, so `cases: N/N match` is a consistency check on the engine, not a measure of detection rate on real systems.
