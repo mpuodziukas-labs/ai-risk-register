@@ -2,6 +2,8 @@
 
 Proves: an engine that scores bias, data leakage and prompt injection risk for a synthetic AI system from runnable evidence, classifies its EU AI Act tier, writes a register with owner, treatment, inherent and residual score, maps every risk to NIST AI RMF, EU AI Act, ISO/IEC 42001 and OWASP LLM ids, and refuses on missing, stale, contradicted or tampered evidence. Verify in 60s: `python3 evaluate.py`
 
+Requirements: Python 3, pytest.
+
 [![CI](https://github.com/mpuodziukas-labs/ai-risk-register/actions/workflows/ci.yml/badge.svg)](https://github.com/mpuodziukas-labs/ai-risk-register/actions/workflows/ci.yml)
 
 ## The problem
@@ -41,11 +43,13 @@ python3 evaluate.py
 
 It runs every folder in `cases/` through the engine and compares the result with that folder's `expected.json`. Exit 0 means every case matched. Real output, last 3 lines (the table above them has one row per case):
 
-```
+<!-- results:start -->
+```text
 | stale_evidence | REFUSE E_STALE | REFUSE E_STALE | yes |
 
 cases: 32/32 match
 ```
+<!-- results:end -->
 
 Each PASS row reads `PASS <tier> bias=LxI>LxI leak=... inj=...`: inherent likelihood x impact, then residual. Each REFUSE row lists the reason codes. The whole proof is `bash run.sh`: table, then `140 passed` from pytest, then `mutants: 33/33 killed`. Exit 0 only if all three pass.
 
