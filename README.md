@@ -1,8 +1,8 @@
 # ai-risk-register
 
-Proves: an engine that scores bias, data leakage and prompt injection risk for a synthetic AI system from runnable evidence, classifies its EU AI Act tier, writes a register with owner, treatment, inherent and residual score, maps every risk to NIST AI RMF, EU AI Act, ISO/IEC 42001 and OWASP LLM ids, and refuses on missing, stale, contradicted or tampered evidence. Verify in 60s: `python3 evaluate.py`
+Proves: an engine that scores bias, data leakage and prompt injection risk for a synthetic AI system from runnable evidence, classifies its EU AI Act tier, writes a register with owner, treatment, inherent and residual score, maps risks to NIST AI RMF ids, emits the EU AI Act tier and OWASP LLM ids where they apply, marks ISO/IEC 42001 as not verified, and refuses on missing, stale, contradicted or tampered evidence. Verify in 60s: `python3 evaluate.py` (the 32-case suite alone; the full proof, `bash run.sh`, also needs pytest and takes longer).
 
-Requirements: Python 3, pytest.
+Requirements: Python 3.9 or later. `evaluate.py` and `assess.py` use the standard library only. `pytest` is needed only for `run.sh` and the tests, and is hash-pinned in `requirements-dev.txt` (`python3 -m pip install --require-hashes -r requirements-dev.txt`).
 
 [![CI](https://github.com/mpuodziukas-labs/ai-risk-register/actions/workflows/ci.yml/badge.svg)](https://github.com/mpuodziukas-labs/ai-risk-register/actions/workflows/ci.yml)
 
@@ -16,10 +16,10 @@ Here every score comes from files. The engine reads a decision CSV, model output
 
 Proves, each by a named case in `cases/` that `evaluate.py` scores:
 
-- A register row is computed from raw evidence, not typed. A bundle whose reported metric disagrees with the recomputed one is refused (`contradicted_bias_report`, `contradicted_injection_report`, `contradicted_control_result`).
-- Missing, stale, future-dated and altered evidence is refused with a reason code (`missing_evidence_file`, `stale_evidence`, `future_recorded_at`, `hash_mismatch`). The age boundary is exact: `exactly_max_age` passes, `one_second_past_max_age` is refused.
-- A row with no owner or no treatment is refused, and risk acceptance above a residual score of 9 is refused (`no_owner`, `no_treatment`, `accept_above_appetite`).
-- The EU AI Act tier is derived by rule, and a prohibited practice stops the run (`prohibited_practice`).
+- A register row is computed from raw evidence, not typed. A bundle whose reported metric disagrees with the recomputed one is refused (cases `contradicted_bias_report`, `contradicted_injection_report`, `contradicted_control_result`, all `E_CONTRADICTED`).
+- Missing, stale, future-dated and altered evidence is refused with a reason code. The case folders are named `missing_evidence_file` (refuses `E_MISSING`), `stale_evidence` (`E_STALE`), `future_recorded_at` (`E_FUTURE`) and `hash_mismatch` (`E_HASH`). The age boundary is exact: `exactly_max_age` passes, `one_second_past_max_age` is refused.
+- A row with no owner or no treatment is refused, and risk acceptance above a residual score of 9 is refused (cases `no_owner` `R_NO_OWNER`, `no_treatment` `R_NO_TREATMENT`, `accept_above_appetite` `R_ACCEPT_ABOVE_APPETITE`).
+- The EU AI Act tier is derived by rule, and a prohibited practice stops the run (case `prohibited_practice`, `T_PROHIBITED`).
 - The checks can fail: `mutants.py` changes one spot in the engine at a time, 33 of 33 changes are caught by the tests.
 - Hostile input ends in a refusal or exit 2, never a traceback: NUL bytes, non-finite numbers, empty model outputs, oversized fields, a huge `max_age_days`, trailing newlines in ids (`tests/test_hostile.py`).
 - The numbers in this file are tested against the tools: `tests/test_readme.py` fails if a count here drifts from the real output.
@@ -35,7 +35,7 @@ Proves, each by a named case in `cases/` that `evaluate.py` scores:
 
 ## The one command
 
-Standard library Python 3.9 or later. No network. No install.
+Python 3.9 or later, standard library only for this command. No network. No install (pytest is needed only for the full proof below).
 
 ```
 python3 evaluate.py
@@ -51,7 +51,7 @@ cases: 32/32 match
 ```
 <!-- results:end -->
 
-Each PASS row reads `PASS <tier> bias=LxI>LxI leak=... inj=...`: inherent likelihood x impact, then residual. Each REFUSE row lists the reason codes. The whole proof is `bash run.sh`: table, then `140 passed` from pytest, then `mutants: 33/33 killed`. Exit 0 only if all three pass.
+Each PASS row reads `PASS <tier> bias=LxI>LxI leak=... inj=...`: inherent likelihood x impact, then residual. Each REFUSE row lists the reason codes. The whole proof is `bash run.sh` (evaluate, pytest, mutants; the pytest and mutant steps are the slow part): table, then `140 passed` from pytest, then `mutants: 33/33 killed`. Exit 0 only if all three pass.
 
 ## What it checks
 
@@ -124,7 +124,7 @@ REFUSED: 1 reason(s)
 
 ## Crosswalk
 
-`crosswalk.tsv` maps register ids (R1 to R3, CTL-01 to CTL-03, named evidence files, profile fields) to ISO/IEC 27001:2022 Annex A, SOC 2 Trust Services Criteria, Federal Reserve SR 11-7 and EU AI Act Article 9 and Annex IV. Columns: register id, framework, external id, paraphrased title, source URL, status. GROUNDED means the external id and its subject were read in a fetched source on 2026-11-05. INFERRED means the id was not confirmed from a fetched source. The status describes the external id, not how strong the fit is; titles say "partial" where the register covers only part of an item.
+`crosswalk.tsv` maps register ids (R1 to R3, CTL-01 to CTL-03, named evidence files, profile fields) to ISO/IEC 27001:2022 Annex A, SOC 2 Trust Services Criteria, Federal Reserve SR 11-7 and EU AI Act Article 9 and Annex IV. Columns: register id, framework, external id, paraphrased title, source URL, status. GROUNDED means the external id and its subject were read in a fetched source on 2026-11-05 (the fetch date of the source, unrelated to the `--now 2026-03-10` assessment time pinned in the cases). INFERRED means the id was not confirmed from a fetched source. The status describes the external id, not how strong the fit is; titles say "partial" where the register covers only part of an item.
 
 | framework | GROUNDED | INFERRED |
 |---|---|---|
@@ -146,7 +146,7 @@ bash scripts/verify.sh
 bash scripts/verify.sh --selftest
 ```
 
-The first runs `evaluate.py` and requires `cases: 32/32 match`, then runs `crosswalk_check.py`, which requires every register id to exist, every row to carry a source URL and a valid status, and no row to use the words compliant, certified or attested. Exit 0 or 1. The second plants bad rows in a temporary copy and prints `selftest 3/3` when the clean copy passes and both planted rows fail. `shellcheck` is run on the script when installed.
+The first runs `evaluate.py` and requires `cases: 32/32 match`, then runs `crosswalk_check.py`, which requires every register id to exist, every row to carry a source URL and a valid status, and no row to use the words compliant, certified or attested. Exit 0 or 1. It covers the eval and the crosswalk only; it does not run pytest or `mutants.py`. `bash run.sh` is the full proof (eval, pytest, mutants) and `scripts/verify.sh` is the lighter check that adds the crosswalk gate. The crosswalk row counts in the table above are asserted by `tests/test_readme.py`. The second plants bad rows in a temporary copy and prints `selftest 3/3` when the clean copy passes and both planted rows fail. `shellcheck` is run on the script when installed.
 
 ## Honesty
 
