@@ -12,6 +12,12 @@ A risk register usually holds adjectives. "Bias: medium." Nobody can say which d
 
 Here every score comes from files. The engine reads a decision CSV, model outputs, a training manifest and a recorded injection transcript, recomputes the metrics itself, and compares them with what the evidence bundle reports. A control claimed with no evidence, an old recording, a changed file, or a report that disagrees with its raw data makes the run exit 1 with the reasons.
 
+## Quickstart
+
+```sh
+make test
+```
+
 ## What this shows, and what it does not
 
 Shows, each by a named case in `cases/` that `evaluate.py` scores:
