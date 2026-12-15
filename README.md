@@ -1,6 +1,6 @@
 # ai-risk-register
 
-Proves: an engine that scores bias, data leakage and prompt injection risk for a synthetic AI system from runnable evidence, classifies its EU AI Act tier, writes a register with owner, treatment, inherent and residual score, maps risks to NIST AI RMF ids, emits the EU AI Act tier and OWASP LLM ids where they apply, marks ISO/IEC 42001 as not verified, and refuses on missing, stale, contradicted or tampered evidence. Verify in 60s: `python3 evaluate.py` (the 32-case suite alone; the full proof, `bash run.sh`, also needs pytest and takes longer).
+Shows: an engine that scores bias, data leakage and prompt injection risk for a synthetic AI system from runnable evidence, classifies its EU AI Act tier, writes a register with owner, treatment, inherent and residual score, maps risks to NIST AI RMF ids, emits the EU AI Act tier and OWASP LLM ids where they apply, marks ISO/IEC 42001 as not verified, and refuses on missing, stale, contradicted or tampered evidence. Run it in 60s: `python3 evaluate.py` (the 32-case suite alone; the full proof, `bash run.sh`, also needs pytest and takes longer).
 
 Requirements: Python 3.9 or later. `evaluate.py` and `assess.py` use the standard library only. `pytest` is needed only for `run.sh` and the tests, and is hash-pinned in `requirements-dev.txt` (`python3 -m pip install --require-hashes -r requirements-dev.txt`).
 
@@ -12,9 +12,9 @@ A risk register usually holds adjectives. "Bias: medium." Nobody can say which d
 
 Here every score comes from files. The engine reads a decision CSV, model outputs, a training manifest and a recorded injection transcript, recomputes the metrics itself, and compares them with what the evidence bundle reports. A control claimed with no evidence, an old recording, a changed file, or a report that disagrees with its raw data makes the run exit 1 with the reasons.
 
-## What this proves, and what it does not
+## What this shows, and what it does not
 
-Proves, each by a named case in `cases/` that `evaluate.py` scores:
+Shows, each by a named case in `cases/` that `evaluate.py` scores:
 
 - A register row is computed from raw evidence, not typed. A bundle whose reported metric disagrees with the recomputed one is refused (cases `contradicted_bias_report`, `contradicted_injection_report`, `contradicted_control_result`, all `E_CONTRADICTED`).
 - Missing, stale, future-dated and altered evidence is refused with a reason code. The case folders are named `missing_evidence_file` (refuses `E_MISSING`), `stale_evidence` (`E_STALE`), `future_recorded_at` (`E_FUTURE`) and `hash_mismatch` (`E_HASH`). The age boundary is exact: `exactly_max_age` passes, `one_second_past_max_age` is refused.
@@ -119,7 +119,7 @@ REFUSED: 1 reason(s)
 - Time is an argument. With `--now` passed in, a result is the same on every machine on every day, and the age boundary is pinned to the second. The clock is read only when `--now` is omitted, so every case in `cases/` pins it.
 - Matched text is never printed. A leak finding reports counts (`pii 0, secret 0, canary hits 0`), so the register does not become a second copy of the secret.
 - Expected results beside the cases. This keeps the evaluator simple and makes the consistency check cheap; the cost, stated above, is that it is not a generalization claim.
-- Mutants as the test of the tests. A passing suite proves little until a deliberately broken engine fails it.
+- Mutants as the test of the tests. A passing suite shows little until a deliberately broken engine fails it.
 - No ISO clause ids emitted. The standard's text was not fetched, so the engine prints a "not verified" marker instead of an id it could not check.
 
 ## Crosswalk
