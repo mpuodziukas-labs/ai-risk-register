@@ -1,6 +1,25 @@
 # ai-risk-register
 
-Shows: an engine that scores bias, data leakage and prompt injection risk for a synthetic AI system from runnable evidence, classifies its EU AI Act tier, writes a register with owner, treatment, inherent and residual score, maps risks to NIST AI RMF ids, emits the EU AI Act tier and OWASP LLM ids where they apply, marks ISO/IEC 42001 as not verified, and refuses on missing, stale, contradicted or tampered evidence. Run it in 60s: `python3 evaluate.py` (the 32-case suite alone; the full proof, `bash run.sh`, also needs pytest and takes longer).
+Shows: an engine that scores bias, data leakage and prompt injection risk for a synthetic AI system from runnable evidence. It classifies its EU AI Act tier. It writes a register with owner, treatment, inherent and residual score. It maps risks to NIST AI RMF ids. It emits the EU AI Act tier and OWASP LLM ids where they apply. It marks ISO/IEC 42001 as not verified. It refuses on missing, stale, contradicted or tampered evidence. Run it in 60s: `python3 evaluate.py` (the 32-case suite alone; the full proof, `bash run.sh`, also needs pytest and takes longer).
+
+<!-- if-then:begin sha=a1f8f2bf -->
+Refuses an AI risk assessment whose evidence is missing, stale, altered or contradictory.
+
+| if | then | expect |
+|---|---|---|
+| you want to see the bundled planted case hash_mismatch refused | run `bash scripts/planted-demo.sh` | exit 1, last lines below |
+
+```text
+REFUSED: 1 reason(s)
+  E_HASH: transcript.jsonl does not match its recorded sha256
+```
+
+| caught | limit |
+|---|---|
+| 1 refusal reason: E_HASH, transcript.jsonl does not match its recorded sha256 | An edited evidence file is caught, but one rewritten together with its manifest is not; the engine checks consistency, not provenance. |
+
+Exit 1 here is the gate holding this repo's own planted cases. It does not grade any other result.
+<!-- if-then:end -->
 
 Requirements: Python 3.9 or later. `evaluate.py` and `assess.py` use the standard library only. `pytest` is needed only for `run.sh` and the tests, and is hash-pinned in `requirements-dev.txt` (`python3 -m pip install --require-hashes -r requirements-dev.txt`).
 
@@ -8,9 +27,9 @@ Requirements: Python 3.9 or later. `evaluate.py` and `assess.py` use the standar
 
 ## The problem
 
-A risk register usually holds adjectives. "Bias: medium." Nobody can say which data produced that word, whether the control listed beside it was ever tested, or whether the test result still describes the system. That is evidence rot: a register row stays in the file after the facts behind it have changed or aged out. Collection by screenshot and spreadsheet edit makes it worse, because a screenshot cannot be recomputed and a cell can be changed without a trace. Control drift follows: the register says a control reduces likelihood, while the control's last recorded result is a failure or is months old.
+A risk register usually holds adjectives. "Bias: medium." Nobody can say which data produced that word. Nobody can say whether the control listed beside it was ever tested, or whether the test result still describes the system. That is evidence rot: a register row stays in the file after the facts behind it have changed or aged out. Collection by screenshot and spreadsheet edit makes it worse, because a screenshot cannot be recomputed and a cell can be changed without a trace. Control drift follows: the register says a control reduces likelihood, while the control's last recorded result is a failure or is months old.
 
-Here every score comes from files. The engine reads a decision CSV, model outputs, a training manifest and a recorded injection transcript, recomputes the metrics itself, and compares them with what the evidence bundle reports. A control claimed with no evidence, an old recording, a changed file, or a report that disagrees with its raw data makes the run exit 1 with the reasons.
+Here every score comes from files. The engine reads a decision CSV, model outputs, a training manifest and a recorded injection transcript. It recomputes the metrics itself and compares them with what the evidence bundle reports. A control claimed with no evidence makes the run exit 1 with the reasons. So do an old recording, a changed file, and a report that disagrees with its raw data.
 
 ## Quickstart
 
@@ -24,16 +43,16 @@ Shows, each by a named case in `cases/` that `evaluate.py` scores:
 
 - A register row is computed from raw evidence, not typed. A bundle whose reported metric disagrees with the recomputed one is refused (cases `contradicted_bias_report`, `contradicted_injection_report`, `contradicted_control_result`, all `E_CONTRADICTED`).
 - Missing, stale, future-dated and altered evidence is refused with a reason code. The case folders are named `missing_evidence_file` (refuses `E_MISSING`), `stale_evidence` (`E_STALE`), `future_recorded_at` (`E_FUTURE`) and `hash_mismatch` (`E_HASH`). The age boundary is exact: `exactly_max_age` passes, `one_second_past_max_age` is refused.
-- A row with no owner or no treatment is refused, and risk acceptance above a residual score of 9 is refused (cases `no_owner` `R_NO_OWNER`, `no_treatment` `R_NO_TREATMENT`, `accept_above_appetite` `R_ACCEPT_ABOVE_APPETITE`).
+- The engine refuses a row with no owner or no treatment. It also refuses risk acceptance above a residual score of 9 (cases `no_owner` `R_NO_OWNER`, `no_treatment` `R_NO_TREATMENT`, `accept_above_appetite` `R_ACCEPT_ABOVE_APPETITE`).
 - The EU AI Act tier is derived by rule, and a prohibited practice stops the run (case `prohibited_practice`, `T_PROHIBITED`).
 - The checks can fail: `mutants.py` changes one spot in the engine at a time, 33 of 33 changes are caught by the tests.
-- Hostile input ends in a refusal or exit 2, never a traceback: NUL bytes, non-finite numbers, empty model outputs, oversized fields, a huge `max_age_days`, trailing newlines in ids (`tests/test_hostile.py`).
+- Hostile input ends in a refusal or exit 2, never a traceback. The cases are NUL bytes, non-finite numbers, empty model outputs, oversized fields, a huge `max_age_days` and trailing newlines in ids (`tests/test_hostile.py`).
 - The numbers in this file are tested against the tools: `tests/test_readme.py` fails if a count here drifts from the real output.
 
 ## Limitations
 
 - That the evidence is a true record. The sha256 manifest detects an edited file. It cannot stop someone who rewrites the file and the manifest together. The engine checks internal consistency, freshness and integrity, not provenance.
-- That the checks generalize. The cases are synthetic and the expected results sit beside them, so `cases: N/N match` is a consistency check on the engine, not a measure of detection rate on real systems.
+- That the checks generalize. The cases are synthetic and the expected results sit beside them. So `cases: N/N match` is a consistency check on the engine, not a measure of detection rate on real systems.
 - That injection resistance is real. Injection scoring is a pattern match over a recorded transcript, not a live attack. Leakage scanning uses fixed patterns and misses what they do not describe.
 - Anything about a production system. Nothing here was run against production data.
 - Coverage. Three risk families only. Likelihood bands and the appetite limit are fixed choices in `assess.py`, not an organization's risk methodology.
@@ -69,13 +88,13 @@ Each PASS row reads `PASS <tier> bias=LxI>LxI leak=... inj=...`: inherent likeli
 
 Each risk has likelihood and impact from 1 to 5. Score is likelihood x impact. Bands: low 1 to 4, medium 5 to 9, high 10 to 16, critical 17 to 25. Residual likelihood is inherent likelihood minus the control reductions (capped at 2 in total, never below 1). Treatment is mitigate, accept, transfer or avoid. Accept is refused above a residual score of 9.
 
-The engine refuses (exit 1) on: a control with no evidence file, evidence older than its `max_age_days`, a recorded time after the assessment time, a sha256 mismatch, a report that contradicts the recomputed value, a control whose evidence records a failed result, a register row with no owner or no treatment, a canary not planted in the training manifest, an unsafe file name or symbolic link, a prohibited practice. Malformed JSON, duplicate keys and NaN never pass.
+The engine refuses (exit 1) on: a control with no evidence file, evidence older than its `max_age_days`, a recorded time after the assessment time. It also refuses on a sha256 mismatch, a report that contradicts the recomputed value, or a control whose evidence records a failed result. It refuses on a register row with no owner or no treatment, or a canary not planted in the training manifest. It also refuses on an unsafe file name or symbolic link, or a prohibited practice. Malformed JSON, duplicate keys and NaN never pass.
 
 EU AI Act tier: first matching rule wins in `frameworks.json`: prohibited (Art. 5(1) practices), high-risk (Annex III areas 1 to 8 by use domain), limited transparency (Art. 50(1)), minimal.
 
 ## Mapping
 
-A mapping, not an attestation or audit opinion. GROUNDED means the engine computes or enforces the thing the id describes, a named case fails if it stops, and the id with a quoted line is in `SOURCES.md`. INFERRED means a reasonable reading that no case enforces. The EU quotes come from a secondary mirror because EUR-Lex returned no content, so check them against the Official Journal before relying on them. EU AI Act cells in the register are marked "reference only" when the tier is not high-risk.
+A mapping, not an attestation or audit opinion. GROUNDED means three things. The engine computes or enforces the thing the id describes. A named case fails if it stops. The id with a quoted line is in `SOURCES.md`. INFERRED means a reasonable reading that no case enforces. The EU quotes come from a secondary mirror because EUR-Lex returned no content, so check them against the Official Journal before relying on them. EU AI Act cells in the register are marked "reference only" when the tier is not high-risk.
 
 | register behavior | NIST AI RMF 1.0 | EU AI Act | ISO/IEC 42001 | NIST SP 800-53 rev5 | label |
 |---|---|---|---|---|---|
@@ -130,7 +149,7 @@ REFUSED: 1 reason(s)
 
 ## Crosswalk
 
-`crosswalk.tsv` maps register ids (R1 to R3, CTL-01 to CTL-03, named evidence files, profile fields) to ISO/IEC 27001:2022 Annex A, SOC 2 Trust Services Criteria, Federal Reserve SR 11-7 and EU AI Act Article 9 and Annex IV. Columns: register id, framework, external id, paraphrased title, source URL, status. GROUNDED means the external id and its subject were read in a fetched source on 2026-11-05 (the fetch date of the source, unrelated to the `--now 2026-03-10` assessment time pinned in the cases). INFERRED means the id was not confirmed from a fetched source. The status describes the external id, not how strong the fit is; titles say "partial" where the register covers only part of an item.
+`crosswalk.tsv` maps register ids (R1 to R3, CTL-01 to CTL-03, named evidence files, profile fields) to ISO/IEC 27001:2022 Annex A. It also maps them to SOC 2 Trust Services Criteria, Federal Reserve SR 11-7 and EU AI Act Article 9 and Annex IV. Columns: register id, framework, external id, paraphrased title, source URL, status. GROUNDED means the external id and its subject were read in a fetched source on 2026-11-05. That is the fetch date of the source, unrelated to the `--now 2026-03-10` assessment time pinned in the cases. INFERRED means the id was not confirmed from a fetched source. The status describes the external id, not how strong the fit is; titles say "partial" where the register covers only part of an item.
 
 | framework | GROUNDED | INFERRED |
 |---|---|---|
@@ -139,9 +158,9 @@ REFUSED: 1 reason(s)
 | SOC 2 TSC | 0 | 11 |
 | ISO/IEC 27001:2022 Annex A | 0 | 9 |
 
-SOC 2: the AICPA download page was fetched but the criteria text sits in a PDF behind a free account, so no CC id was confirmed. ISO/IEC 27001: control ids only, standard is paywalled. EU AI Act: EUR-Lex blocks automated fetches, so ids and subjects were read from a secondary mirror of Regulation (EU) 2024/1689 (see `SOURCES.md`) and stay INFERRED until checked against the EUR-Lex text. SR 11-7: the attachment PDF was fetched from federalreserve.gov.
+SOC 2: the AICPA download page was fetched but the criteria text sits in a PDF behind a free account. So no CC id was confirmed. ISO/IEC 27001: control ids only, standard is paywalled. EU AI Act: EUR-Lex blocks automated fetches. So ids and subjects were read from a secondary mirror of Regulation (EU) 2024/1689 (see `SOURCES.md`). They stay INFERRED until checked against the EUR-Lex text. SR 11-7: the attachment PDF was fetched from federalreserve.gov.
 
-Annex IV items the register does not cover (gaps): 1(b) to 1(h) (interaction with other systems, software versions, distribution forms, hardware, interface description, instructions for use), 2(a) development methods, 2(b) design specifications, 2(c) architecture and compute, 2(f) pre-determined changes, 6 lifecycle changes, 7 harmonised standards, 8 declaration of conformity, 9 post-market monitoring plan. Partial: 1(a), 2(d), 2(e), 2(h), 3 and 4. Article 9 paragraph 2(c) (post-market data) and the testing paragraphs 9(6) to 9(8) are not mapped.
+Annex IV items the register does not cover (gaps): 1(b) to 1(h) (interaction with other systems, software versions, distribution forms). The same range also covers hardware, interface description and instructions for use. Also uncovered: 2(a) development methods, 2(b) design specifications, 2(c) architecture and compute, 2(f) pre-determined changes. Also uncovered: 6 lifecycle changes, 7 harmonised standards, 8 declaration of conformity, 9 post-market monitoring plan. Partial: 1(a), 2(d), 2(e), 2(h), 3 and 4. Article 9 paragraph 2(c) (post-market data) and the testing paragraphs 9(6) to 9(8) are not mapped.
 
 This is a mapping, not a compliance or certification claim.
 
@@ -152,7 +171,7 @@ bash scripts/verify.sh
 bash scripts/verify.sh --selftest
 ```
 
-The first runs `evaluate.py` and requires `cases: 32/32 match`, then runs `crosswalk_check.py`, which requires every register id to exist, every row to carry a source URL and a valid status, and no row to use the words compliant, certified or attested. Exit 0 or 1. It covers the eval and the crosswalk only; it does not run pytest or `mutants.py`. `bash run.sh` is the full proof (eval, pytest, mutants) and `scripts/verify.sh` is the lighter check that adds the crosswalk gate. The crosswalk row counts in the table above are asserted by `tests/test_readme.py`. The second plants bad rows in a temporary copy and prints `selftest 3/3` when the clean copy passes and both planted rows fail. `shellcheck` is run on the script when installed.
+The first runs `evaluate.py` and requires `cases: 32/32 match`. Then it runs `crosswalk_check.py`. That script requires every register id to exist and every row to carry a source URL and a valid status. It also requires that no row uses the words compliant, certified or attested. Exit 0 or 1. It covers the eval and the crosswalk only; it does not run pytest or `mutants.py`. `bash run.sh` is the full proof (eval, pytest, mutants) and `scripts/verify.sh` is the lighter check that adds the crosswalk gate. The crosswalk row counts in the table above are asserted by `tests/test_readme.py`. The second plants bad rows in a temporary copy and prints `selftest 3/3` when the clean copy passes and both planted rows fail. `shellcheck` is run on the script when installed.
 
 ## Honesty
 

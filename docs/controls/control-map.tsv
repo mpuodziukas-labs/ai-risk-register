@@ -1,0 +1,5 @@
+framework	control_id	gate	title
+NIST-800-53r5	RA-3	oracle	Risk Assessment
+NIST-800-53r5	SI-7	oracle	Software, Firmware, and Information Integrity
+NIST-AI-RMF	MANAGE 1.3	oracle	AI risks prioritized, responded to and managed
+NIST-800-53r5	SA-11	mutants	Developer Testing and Evaluation
